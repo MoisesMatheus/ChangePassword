@@ -1,0 +1,14 @@
+/* Arquivo: css/style.css */
+:root{
+--success:#198754;
+--danger:#dc3545;
+}
+body{font-family:system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;}
+.progress-bar{transition:width .2s ease, background-color .2s ease}
+.visually-hidden{visibility:hidden}
+.small{font-size:.9rem}
+
+
+@media (max-width:576px){
+main.container{padding:1rem}
+}
