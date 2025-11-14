@@ -1,93 +1,135 @@
-// Arquivo: js/app.js
-(function(){
-  const qs = sel => document.querySelector(sel);
+document.addEventListener("DOMContentLoaded", () => {
 
-  // ---------- LOGIN PAGE (mantido como estava) ----------
-  if(qs('#loginForm')){
-    const loginForm = qs('#loginForm');
-    const loginUser = qs('#loginUser');
-    const loginPass = qs('#loginPass');
-    const loginBtn = qs('#loginBtn');
-    const loginError = qs('#loginError');
-    const toggleLoginPass = qs('#toggleLoginPass');
-    const capsLockLogin = qs('#capsLockLogin');
+  // -------------------- LOGIN --------------------
+  const loginForm = document.getElementById('loginForm');
+  const loginUsuario = document.getElementById('loginUsuario');
+  const loginSenha = document.getElementById('loginSenha');
+  const loginBtn = document.getElementById('loginBtn');
+  const erroLogin = document.getElementById('erroLogin');
+  const capsLockLogin = document.getElementById('capsLockLogin');
 
-    function checkRequiredLogin() {
-      const userEmpty = !loginUser.value.trim();
-      const passEmpty = !loginPass.value.trim();
+  // Função que valida campos obrigatórios e atualiza estado do botão
+  function camposObrig() {
+    if (!loginUsuario || !loginSenha || !loginBtn) return false;
 
-      loginUser.classList.toggle('is-invalid', userEmpty);
-      loginPass.classList.toggle('is-invalid', passEmpty);
+    const usuarioVazio = !loginUsuario.value.trim();
+    const senhaVazio = !loginSenha.value.trim();
 
-      if (userEmpty || passEmpty) {
-        loginError.textContent = 'Preencha todos os campos obrigatórios.';
-        loginError.classList.remove('visually-hidden');
-      } else {
-        loginError.classList.add('visually-hidden');
+    loginUsuario.classList.toggle('is-invalid', usuarioVazio);
+    loginSenha.classList.toggle('is-invalid', senhaVazio);
+
+    if (usuarioVazio || senhaVazio) {
+      if (erroLogin) {
+        erroLogin.textContent = 'Preencha todos os campos obrigatórios.';
+        erroLogin.classList.remove('visually-hidden');
       }
-
-      loginBtn.disabled = userEmpty || passEmpty;
-      return !(userEmpty || passEmpty);
+    } else {
+      if (erroLogin) erroLogin.classList.add('visually-hidden');
     }
 
-    function showCaps(e) {
-      if (!capsLockLogin) return;
-      const isOn = e.getModifierState && e.getModifierState('CapsLock');
-      capsLockLogin.classList.toggle('visually-hidden', !isOn);
-    }
+    loginBtn.disabled = usuarioVazio || senhaVazio;
+    return !(usuarioVazio || senhaVazio);
+  }
 
-    [loginUser, loginPass].forEach(i => {
-      if (!i) return;
-      i.addEventListener('input', () => {
-        checkRequiredLogin();
-        if (loginError) loginError.classList.add('visually-hidden');
+  // Listeners para atualizar botão quando usuário digita ou quando o browser autofill altera o campo
+  if (loginUsuario && loginSenha) {
+    ['input', 'change', 'paste'].forEach(evt => {
+      loginUsuario.addEventListener(evt, () => {
+        camposObrig();
+        if (erroLogin) erroLogin.classList.add('visually-hidden');
+      });
+      loginSenha.addEventListener(evt, () => {
+        camposObrig();
+        if (erroLogin) erroLogin.classList.add('visually-hidden');
       });
     });
 
-    if (loginPass) {
-      loginPass.addEventListener('keydown', showCaps);
-      loginPass.addEventListener('keyup', showCaps);
-    }
-
-    if (toggleLoginPass && loginPass) {
-      toggleLoginPass.addEventListener('click', () => {
-        loginPass.type = loginPass.type === 'password' ? 'text' : 'password';
-        toggleLoginPass.setAttribute('aria-pressed', loginPass.type === 'text');
-      });
-    }
-
-    if (loginForm) {
-      loginForm.addEventListener('submit', e => {
-        e.preventDefault();
-
-        if (!checkRequiredLogin()) return;
-
-        const user = loginUser.value.trim();
-        const pass = loginPass.value.trim();
-
-        if (user === 'admin' && pass === 'admin') {
-          location.href = 'change.html';
-        } else {
-          loginError.textContent = 'Usuário ou senha inválidos.';
-          loginError.classList.remove('visually-hidden');
-          [loginUser, loginPass].forEach(i => {
-            if (i) i.classList.add('is-invalid');
-          });
-        }
-      });
-    }
+    // CapsLock (mostra/oculta indicação)
+    loginSenha.addEventListener('keydown', e => {
+      if (!capsLockLogin) return;
+      const isOn = e.getModifierState && e.getModifierState('CapsLock');
+      capsLockLogin.classList.toggle('visually-hidden', !isOn);
+    });
+    loginSenha.addEventListener('keyup', e => { // também no keyup para maior confiabilidade
+      if (!capsLockLogin) return;
+      const isOn = e.getModifierState && e.getModifierState('CapsLock');
+      capsLockLogin.classList.toggle('visually-hidden', !isOn);
+    });
   }
 
-  // ---------- CHANGE PAGE (adaptado para IDs em português / suporte a fallbacks) ----------
-  if(qs('#changeForm')){
-    const SESSION_SECONDS = 180;
+  // chamada inicial para lidar com autofill / estado inicial
+  camposObrig();
+
+  // Submit do formulário de login
+  if (loginForm) {
+    loginForm.addEventListener('submit', e => {
+      e.preventDefault();
+      if (!camposObrig()) return;
+
+      const user = (loginUsuario.value || '').trim();
+      const pass = (loginSenha.value || '').trim();
+
+      // Exemplo simples de validação local (substitua por sua lógica real)
+      if (user === 'admin' && pass === 'admin') {
+        // redireciona para change.html
+        location.href = 'change.html';
+        return;
+      }
+
+      // Falha no login
+      if (erroLogin) {
+        erroLogin.textContent = 'Usuário ou senha inválidos.';
+        erroLogin.classList.remove('visually-hidden');
+      }
+      [loginUsuario, loginSenha].forEach(i => {
+        if (i) i.classList.add('is-invalid');
+      });
+    });
+  }
+
+  // -------------------- BOTÕES TOGGLE DE SENHA (olho) --------------------
+  // Suporta data-target="#id" ou data-target="id" — atualiza também o ícone (bi-eye <-> bi-eye-slash)
+  const toggleBtns = document.querySelectorAll('.toggle-password');
+  toggleBtns.forEach(btn => {
+    const rawTarget = btn.dataset.target;
+    if (!rawTarget) return;
+
+    // normaliza: aceita "#loginSenha" ou "loginSenha"
+    const targetId = rawTarget.startsWith('#') ? rawTarget.slice(1) : rawTarget;
+    const target = document.getElementById(targetId) || document.querySelector(rawTarget);
+    if (!target) return;
+
+    // acessa o <i> interno (se existir) para trocar o ícone
+    const icon = btn.querySelector('i');
+
+    btn.addEventListener('click', () => {
+      // alterna tipo
+      const nowText = target.type === 'text';
+      target.type = nowText ? 'password' : 'text';
+
+      // atualiza atributo aria-pressed
+      btn.setAttribute('aria-pressed', String(!nowText));
+
+      // atualiza o ícone (bootstrap-icons)
+      if (icon) {
+        icon.classList.toggle('bi-eye', nowText);        // se estava text -> mostra olho
+        icon.classList.toggle('bi-eye-slash', !nowText); // se estava password -> mostra olho com traço
+      }
+    });
+  });
+
+
+  // -------------------- RESTANTE (change.html e validações de senha) --------------------
+  // A seguir: roda somente se elementos de change.html existirem.
+  // Assim o script não explode quando estamos apenas em login.html.
+  const tempoRestanteEl = document.getElementById('tempoRestante');
+  if (tempoRestanteEl) {
+    const SESSION_SECONDS = 60;
     let remaining = SESSION_SECONDS;
     let timerInterval = null;
+    const timer = tempoRestanteEl;
 
-    // timer: prefer the span id used in HTML (time-remaining), otherwise fallbacks
-    const elTimer = qs('#time-remaining') || qs('#session-timer') || qs('#sessionTimer');
-    const startTimer = () => {
-      if (!elTimer) return; // se não existir, não tentar atualizar
+    function startTimer() {
       function tick() {
         remaining--;
         if (remaining < 0) {
@@ -98,35 +140,30 @@
         }
         const m = String(Math.floor(remaining / 60)).padStart(2, '0');
         const s = String(remaining % 60).padStart(2, '0');
-        elTimer.textContent = `${m}:${s}`;
-        elTimer.classList.toggle('text-danger', remaining <= 10);
-        elTimer.classList.toggle('text-success', remaining > 10);
+        timer.textContent = `${m}:${s}`;
       }
       tick();
       timerInterval = setInterval(tick, 1000);
-    };
+    }
     startTimer();
 
-    // Seletores: usar IDs em português do HTML; aceitar fallbacks em inglês
-    const fullName = qs('#nomeCompleto') || qs('#fullName');
-    const userName = qs('#usuario') || qs('#userName');
-    const newPass = qs('#novaSenha') || qs('#newPass');
-    const confirmPass = qs('#confirmaSenha') || qs('#confirmPass');
-    const changeBtn = qs('#btnAlterar') || qs('#changeBtn');
-    const cancelBtn = qs('#cancelBtn');
-    const capsLockChange = qs('#capsAlert') || qs('#capsLockChange');
+    // elementos de change.html (verificar existência)
+    const nomeCompleto = document.getElementById('nomeCompleto');
+    const usuario = document.getElementById('usuario');
+    const novaSenha = document.getElementById('novaSenha');
+    const confirmaSenha = document.getElementById('confirmaSenha');
+    const changeBtn = document.getElementById('btnAlterar');
+    const capsLockChange = document.getElementById('capsLockChange');
 
-    // barras de progresso - IDs presentes em change.html
-    const barLength = qs('#crit-minimo') || qs('#barLength');
-    const barNoName = qs('#crit-nomeuser') || qs('#barNoName');
-    const barGroups = qs('#crit-grupos') || qs('#barGroups');
-    const barChars = qs('#crit-invalido') || qs('#barChars');
+    const critMinimo = document.getElementById('critMinimo');
+    const critNomeUsuario = document.getElementById('critNomeUsuario');
+    const critCaracter = document.getElementById('critCaracter');
+    const critInvalido = document.getElementById('critInvalido');
 
-    // mensagens de erro existentes no HTML
-    const erroSenha = qs('#erroSenha');
-    const erroConfirma = qs('#erroConfirma');
+    const erroSenha = document.getElementById('erroSenha');
+    const erroConfirma = document.getElementById('erroConfirma');
 
-    function hasInvalidChars(p) {
+    function contemInvalChar(p) {
       for (let i = 0; i < p.length; i++) {
         const code = p.charCodeAt(i);
         if (code < 32 || code === 127) return true;
@@ -134,126 +171,113 @@
       return false;
     }
 
-    function countGroups(p) {
-      let upper = /[A-Z]/.test(p);
-      let lower = /[a-z]/.test(p);
-      let digit = /[0-9]/.test(p);
-      let special = /[^A-Za-z0-9\s]/.test(p);
-      return [upper, lower, digit, special].filter(Boolean).length;
+    function tiposCaracteres(p) {
+      let maiusculo = /[A-Z]/.test(p);
+      let minusculo = /[a-z]/.test(p);
+      let numerico = /[0-9]/.test(p);
+      let especial = /[^A-Za-z0-9\s]/.test(p);
+      return [maiusculo, minusculo, numerico, especial].filter(Boolean).length;
     }
 
-    function containsUserParts(p) {
-      const uname = (userName && userName.value) ? userName.value.trim().toLowerCase() : '';
-      const nameParts = (fullName && fullName.value) ? fullName.value.split(/\s+/).map(x => x.toLowerCase()).filter(Boolean) : [];
-      const pwd = p.toLowerCase();
-      if (uname && uname.length >= 3 && pwd.includes(uname)) return true;
-      for (const part of nameParts) {
-        if (part.length >= 3 && pwd.includes(part)) return true;
+    function contemParteUsuario(p) {
+      const partUser = (usuario && usuario.value) ? usuario.value.trim().toLowerCase() : '';
+      const partNome = (nomeCompleto && nomeCompleto.value) ? nomeCompleto.value.split(/\s+/).map(x => x.toLowerCase()).filter(Boolean) : [];
+      const senhaTest = p.toLowerCase();
+      if (partUser.length >= 3 && senhaTest.includes(partUser)) return true;
+      for (const part of partNome) {
+        if (part.length >= 3 && senhaTest.includes(part)) return true;
       }
       return false;
     }
 
-    function noLeadingTrailingSpaces(p) {
+    function semEspaco(p) {
       return p === p.trim();
     }
 
-    function checkRequiredChange() {
-      if (!newPass || !confirmPass) return false;
-      const newEmpty = !newPass.value.trim();
-      const confEmpty = !confirmPass.value.trim();
+    function checaSenhaVazia() {
+      if (!novaSenha || !confirmaSenha) return false;
 
-      newPass.classList.toggle('is-invalid', newEmpty);
-      confirmPass.classList.toggle('is-invalid', confEmpty);
+      const senhaVazia = !novaSenha.value.trim();
+      const confirmVazia = !confirmaSenha.value.trim();
 
-      return !(newEmpty || confEmpty);
+      novaSenha.classList.toggle('is-invalid', senhaVazia);
+      confirmaSenha.classList.toggle('is-invalid', confirmVazia);
+
+      return !(senhaVazia || confirmVazia);
     }
 
-    function validateAll() {
-      if (!checkRequiredChange()) {
+    function validaSenha() {
+      if (!checaSenhaVazia()) {
         if (changeBtn) changeBtn.disabled = true;
         return false;
       }
 
-      const p = newPass.value || '';
-      const okLength = p.length >= 12;
-      if (barLength) {
-        barLength.style.width = Math.min(100, (p.length / 12) * 100) + '%';
-        barLength.className = 'progress-bar ' + (okLength ? 'bg-success' : 'bg-danger');
+      const p = novaSenha.value || '';
+      const tamanhoOk = p.length >= 12;
+      if (critMinimo) {
+        critMinimo.style.width = Math.min(100, (p.length / 12) * 100) + '%';
+        critMinimo.className = 'progress-bar ' + (tamanhoOk ? 'bg-success' : 'bg-danger');
       }
 
-      const okNoName = !containsUserParts(p);
-      if (barNoName) {
-        barNoName.style.width = okNoName ? '100%' : '0%';
-        barNoName.className = 'progress-bar ' + (okNoName ? 'bg-success' : 'bg-danger');
+      const semNomeOk = !contemParteUsuario(p);
+      if (critNomeUsuario) {
+        critNomeUsuario.style.width = semNomeOk ? '100%' : '0%';
+        critNomeUsuario.className = 'progress-bar ' + (semNomeOk ? 'bg-success' : 'bg-danger');
       }
 
-      const groups = countGroups(p);
-      const okGroups = groups >= 3;
-      if (barGroups) {
-        barGroups.style.width = Math.min(100, (groups / 4) * 100) + '%';
-        barGroups.className = 'progress-bar ' + (okGroups ? 'bg-success' : 'bg-danger');
+      const qtTipos = tiposCaracteres(p);
+      const tipoCharOk = qtTipos >= 3;
+      if (critCaracter) {
+        critCaracter.style.width = Math.min(100, (qtTipos / 4) * 100) + '%';
+        critCaracter.className = 'progress-bar ' + (tipoCharOk ? 'bg-success' : 'bg-danger');
       }
 
-      const okChars = noLeadingTrailingSpaces(p) && !hasInvalidChars(p);
-      if (barChars) {
-        barChars.style.width = okChars ? '100%' : '0%';
-        barChars.className = 'progress-bar ' + (okChars ? 'bg-success' : 'bg-danger');
+      const charsOk = semEspaco(p) && !contemInvalChar(p);
+      if (critInvalido) {
+        critInvalido.style.width = charsOk ? '100%' : '0%';
+        critInvalido.className = 'progress-bar ' + (charsOk ? 'bg-success' : 'bg-danger');
       }
 
-      const okConfirm = p.length > 0 && p === (confirmPass.value || '');
+      const confirmOk = p.length > 0 && p === (confirmaSenha.value || '');
       if (erroConfirma) {
         // mostrar/ocultar texto de validação de confirmação
-        erroConfirma.classList.toggle('d-none', okConfirm || !confirmPass.value);
+        erroConfirma.classList.toggle('invalid-feedback', confirmOk || !confirmaSenha.value);
       }
 
-      const allOk = okLength && okNoName && okGroups && okChars && okConfirm;
-      if (changeBtn) changeBtn.disabled = !allOk;
-      return allOk;
+      const tudoOk = tamanhoOk && semNomeOk && tipoCharOk && charsOk && confirmOk;
+      if (changeBtn) changeBtn.disabled = !tudoOk;
+      return tudoOk;
     }
 
-    if (newPass && confirmPass) {
-      [newPass, confirmPass].forEach(i => i.addEventListener('input', validateAll));
+    if (novaSenha && confirmaSenha) {
+      [novaSenha, confirmaSenha].forEach(i => i.addEventListener('input', validaSenha));
 
-      newPass.addEventListener('keydown', e => {
+      novaSenha.addEventListener('keydown', e => {
         if (!capsLockChange) return;
         const isOn = e.getModifierState && e.getModifierState('CapsLock');
-        capsLockChange.classList.toggle('d-none', !isOn);
+        capsLockChange.classList.toggle('visually-hidden', !isOn);
       });
-      newPass.addEventListener('keyup', e => {
+      confirmaSenha.addEventListener('keydown', e => {
         if (!capsLockChange) return;
         const isOn = e.getModifierState && e.getModifierState('CapsLock');
-        capsLockChange.classList.toggle('d-none', !isOn);
+        capsLockChange.classList.toggle('visually-hidden', !isOn);
       });
     }
 
-    // botões de alternância: usar os botões com classe .toggle-password (existem no HTML)
-    const toggleBtns = document.querySelectorAll('.toggle-password');
-    toggleBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const targetSel = btn.dataset.target;
-        if (!targetSel) return;
-        const target = qs(targetSel) || document.querySelector(targetSel);
-        if (!target) return;
-        target.type = target.type === 'password' ? 'text' : 'password';
-        btn.setAttribute('aria-pressed', target.type === 'text');
-      });
-    });
-
-    if (cancelBtn) cancelBtn.addEventListener('click', () => location.href = 'login.html');
-
-    const form = qs('#changeForm');
-    if (form) {
-      form.addEventListener('submit', e => {
+    const changeForm = document.getElementById('changeForm');
+    if (changeForm) {
+      changeForm.addEventListener('submit', e => {
         e.preventDefault();
-        if (!checkRequiredChange()) {
+        if (!checaSenhaVazia()) {
           alert('Preencha todos os campos obrigatórios.');
           return;
         }
-        if (validateAll()) {
+        if (validaSenha()) {
           alert('Senha alterada com sucesso. Redirecionando...');
           location.href = 'success.html';
         }
       });
     }
-  }
-})();
+  } // fim bloco change.html
+
+}); // fim DOMContentLoaded
